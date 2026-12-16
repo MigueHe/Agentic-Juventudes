@@ -1,0 +1,109 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  demojuventudes — Puente de chat de la demo Juventudes GTO. El widget Touchpoint de la página de
+  prueba llama a esta API; la Lambda inicia el contacto con StartChatContact en Amazon Connect y el
+  contact flow DemoBecas-Chat lo entrega al agente de Agentic CX (demo-becas-agente).
+  El navegador nunca recibe credenciales de AWS, solo el token del contacto.
+
+# ─── Parámetros ───────────────────────────────────────────────────────────────
+
+Parameters:
+  Environment:
+    Type: String
+    Default: dev
+    AllowedValues: [dev, prod]
+    Description: Ambiente de despliegue
+  ConnectInstanceId:
+    Type: String
+    Description: Instancia de Amazon Connect (mexitory-connect-prod)
+  ContactFlowId:
+    Type: String
+    Description: Contact flow de chat (Juventudes-Inbound-Flow)
+
+# ─── Globals ──────────────────────────────────────────────────────────────────
+
+Globals:
+  Function:
+    Runtime: nodejs22.x
+    Architectures:
+      - arm64
+    Timeout: 20
+    MemorySize: 256
+    Tracing: PassThrough
+
+# ─── Recursos ─────────────────────────────────────────────────────────────────
+
+Resources:
+
+  # ── API: HTTP API pública (el widget la llama desde el navegador) ────────────
+  # La Lambda responde el preflight OPTIONS y agrega los encabezados CORS.
+  DemoJuventudesApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      Name: !Sub "demojuventudes-chat-api-${Environment}"
+      Description: Inicio de chat de la demo Juventudes GTO
+      DefaultRouteSettings:
+        ThrottlingRateLimit: 5
+        ThrottlingBurstLimit: 10
+      Tags:
+        Project: "DemoJuventudes"
+        Environment: !Ref Environment
+        ManagedBy: "SAM"
+
+  # ── Log group con retención ──────────────────────────────────────────────────
+  DemoJuventudesLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/demojuventudes-${Environment}"
+      RetentionInDays: 14
+
+  # ── Lambda ───────────────────────────────────────────────────────────────────
+  # Permiso mínimo: StartChatContact solo sobre la instancia y el contact flow de la demo.
+  DemoJuventudesFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: DemoJuventudesLogGroup
+    Properties:
+      FunctionName: !Sub "demojuventudes-${Environment}"
+      Handler: index.handler
+      CodeUri: lambdas/demojuventudes/
+      Description: Puente StartChatContact para el widget de chat de la demo Juventudes GTO
+      Environment:
+        Variables:
+          REGION: !Ref AWS::Region
+          INSTANCE_ID: !Ref ConnectInstanceId
+          CONTACT_FLOW_ID: !Ref ContactFlowId
+      Policies:
+        - Version: "2012-10-17"
+          Statement:
+            - Effect: Allow
+              Action:
+                - logs:CreateLogStream
+                - logs:PutLogEvents
+              Resource: !Sub "${DemoJuventudesLogGroup.Arn}:*"
+            - Effect: Allow
+              Action: connect:StartChatContact
+              Resource:
+                - !Sub "arn:aws:connect:${AWS::Region}:${AWS::AccountId}:instance/${ConnectInstanceId}"
+                - !Sub "arn:aws:connect:${AWS::Region}:${AWS::AccountId}:instance/${ConnectInstanceId}/contact-flow/${ContactFlowId}"
+      Events:
+        StartChat:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref DemoJuventudesApi
+            Path: $default
+            Method: ANY
+      Tags:
+        Project: "DemoJuventudes"
+        Environment: !Ref Environment
+        ManagedBy: "SAM"
+
+# ─── Outputs ──────────────────────────────────────────────────────────────────
+
+Outputs:
+  ChatEndpoint:
+    Description: Valor de chatEndpoint en config.js (con la diagonal final)
+    Value: !Sub "https://${DemoJuventudesApi}.execute-api.${AWS::Region}.amazonaws.com/"
+  FunctionName:
+    Description: Nombre de la Lambda
+    Value: !Ref DemoJuventudesFunction

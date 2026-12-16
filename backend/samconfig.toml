@@ -1,0 +1,26 @@
+version = 0.1
+
+[default.global.parameters]
+stack_name = "demojuventudes-dev"
+
+[default.build.parameters]
+cached   = true
+parallel = true
+
+[default.validate.parameters]
+lint = true
+
+# Cuenta 882540909658 (la de Amazon Connect). Instancia mexitory-connect-prod.
+# Contact flow Juventudes-Inbound-Flow (ecd11d35...) -> Agentic CX demo-becas-agente (alias qfYZ...).
+# Uso: sam build ; sam deploy --config-env dev
+
+# ── Ambiente: dev ──────────────────────────────────────────────────────────────
+[dev.deploy.parameters]
+stack_name          = "demojuventudes-dev"
+resolve_s3          = true
+s3_prefix           = "demojuventudes-dev"
+region              = "us-east-1"
+confirm_changeset   = true
+capabilities        = "CAPABILITY_IAM"
+parameter_overrides = "Environment=\"dev\" ConnectInstanceId=\"37795669-1f0e-4e56-8f8b-7b1523bdff60\" ContactFlowId=\"ecd11d35-4652-403b-99bf-dc3a1aa5bb0b\""
+tags                = "Project=\"DemoJuventudes\" Environment=\"dev\" ManagedBy=\"SAM\""

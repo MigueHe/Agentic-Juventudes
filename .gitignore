@@ -1,0 +1,44 @@
+# ── SAM (backend) ─────────────────────────────────────────────────────────────
+# Build y caché que genera `sam build`; se regeneran en cada despliegue.
+.aws-sam/
+backend/.aws-sam/
+samconfig.local.toml
+packaged*.yaml
+
+# ── Secretos y variables locales ──────────────────────────────────────────────
+# Nunca subir credenciales de AWS ni llaves. config.js solo tiene IDs públicos.
+.env
+.env.*
+!.env.example
+env.json
+*.pem
+*.key
+
+# ── Node ──────────────────────────────────────────────────────────────────────
+node_modules/
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ── Amplify ───────────────────────────────────────────────────────────────────
+amplify/#current-cloud-backend/
+amplify/.config/local-*
+amplify/backend/amplify-meta.json
+.amplify/
+amplify_outputs*.json
+*.zip
+
+# ── Temporales y respaldos de depuración ──────────────────────────────────────
+_*.txt
+_*.mjs
+_*.cjs
+backup-*.json
+deploy-output.json
+
+# ── Sistema / editores ────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.log
